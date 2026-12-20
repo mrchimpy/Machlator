@@ -1,3 +1,4 @@
+#include "vm_region.hpp"
 #include "darwin_libsystem_ext.hpp"
 
 #include <dirent.h>
@@ -3268,8 +3269,18 @@ void register_libsystem_ext(loader::SymbolResolver& resolver) {
         if (pid) *pid = getpid();
         return kKernSuccess;
     });
-    reg(sys, "_mach_vm_region_recurse", +[](uint32_t, uint64_t*, uint64_t*, uint32_t*, void*, uint32_t*) -> int {
-        return 1;  // KERN_INVALID_ADDRESS: no region past the one asked
+    reg(sys, "_mach_vm_region_recurse", +[](uint32_t task, uint64_t* addr, uint64_t* size,
+                                              uint32_t* depth, void* info, uint32_t* count) -> int {
+        // Only the local task port exported by darwin_crt.cpp is supported.
+        if (task != 0x103u) return kKernInvalidArgument;
+        FILE* maps = std::fopen("/proc/self/maps", "re");
+        const int result = vm_region::query(maps, addr, size, depth, info, count);
+        if (maps) std::fclose(maps);
+        static std::atomic<unsigned> calls{0};
+        if (calls.fetch_add(1, std::memory_order_relaxed) < 8)
+            MLR_LOGI(kTag, "OP15 mach_vm_region_recurse result=%d words=%u", result,
+                     result == 0 ? *count : 0u);
+        return result;
     });
     reg(sys, "_mach_vm_read", +[](uint32_t, uint64_t, uint64_t, uint64_t* data, uint32_t* count) -> int {
         if (data) *data = 0;
