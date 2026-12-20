@@ -393,6 +393,21 @@ extern "C" void darwin_pthread_jit_write_protect_np(int enabled) {
     }
 }
 
+// MonoMod's arm64 Mac helper reads an Apple-only register to discover
+// whether this thread was already writing. Machlator tracks that state in TLS.
+extern "C" void darwin_monomod_jit_copy(void* dst, const void* src, size_t bytes) {
+    if (!bytes || dst == src) return;
+    const bool restore = t_jit_write_protected;
+    if (restore) darwin_pthread_jit_write_protect_np(0);
+    std::memcpy(dst, src, bytes);
+    auto* start = static_cast<char*>(dst);
+    __builtin___clear_cache(start, start + bytes);
+    if (restore) darwin_pthread_jit_write_protect_np(1);
+    static std::atomic<unsigned> done{0};
+    if (done.fetch_add(1, std::memory_order_relaxed) < 4)
+        MLR_LOGI(kTag, "OP15 T2 MonoMod JIT copy complete (%zu bytes)", bytes);
+}
+
 // pthread_jit_write_protect_supported_np(): 1, as on Apple silicon.
 extern "C" int darwin_pthread_jit_write_protect_supported_np() { return 1; }
 

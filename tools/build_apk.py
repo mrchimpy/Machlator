@@ -731,7 +731,10 @@ def main() -> int:
     variants += [(tag, package, label, out) for tag, (package, label, _icon, out) in VARIANTS.items()
                  if getattr(args, tag)]
     for tag, package, label, out_apk in variants:
-        package_apk(tag, package, label, out_apk, base_package, version_code, version_name, native_libs, keystore)
+        if tag == "op15":
+            package_apk(tag, package, label, out_apk, base_package, version_code + 1, version_name + "-harmony2", native_libs, keystore)
+        else:
+            package_apk(tag, package, label, out_apk, base_package, version_code, version_name, native_libs, keystore)
     if not args.keep_version:
         store_version(version_code, version_name)
     print()

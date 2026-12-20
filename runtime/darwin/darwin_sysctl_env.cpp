@@ -838,6 +838,8 @@ extern "C" void* darwin_dlopen(const char* path, int /*mode*/) {
     return loaded;
 }
 
+extern "C" void darwin_monomod_jit_copy(void*, const void*, size_t);
+
 extern "C" void* darwin_dlsym(void* handle, const char* symbol) {
     t_dl_error.clear();
     if (!g_dyld || !symbol) {
@@ -934,6 +936,16 @@ extern "C" void* darwin_dlsym(void* handle, const char* symbol) {
             }
         }
         res = g_dyld->lookup_symbol(img, symbol);
+        // Only this export from MonoMod's temporary macOS helper. Leave the
+        // process-wide memcpy, JIT APIs and other images' symbols untouched.
+        if (img && res && std::strcmp(symbol, "mmch_jit_memcpy") == 0) {
+            const auto& path = img->parsed.path;
+            const auto base = path.substr(path.rfind('/') + 1);
+            if (base == "mm-exhelper.dylib" || base.starts_with("mm-exhelper.dylib.")) {
+                MLR_LOGI(kTag, "OP15 T2 MonoMod mmch_jit_memcpy using Darwin JIT adapter");
+                return reinterpret_cast<void*>(&darwin_monomod_jit_copy);
+            }
+        }
         if (img && !g_dlsym_hooks.empty()) {
             const std::string& p = img->parsed.path;
             const size_t slash = p.rfind('/');
