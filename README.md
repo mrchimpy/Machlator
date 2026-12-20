@@ -1,3 +1,5 @@
+> **OnePlus 15 Harmony Test 2** · [Installation, validation, known camera issue and build instructions](OP15-HARMONY.md)
+
 <p align="center">
   <img src="android-app/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="128" alt="Machlator icon">
 </p>
